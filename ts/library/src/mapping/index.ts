@@ -1920,6 +1920,7 @@ function moderationReportContent(value: ApiModerationReportContent): ModerationR
         messageId: toBigInt64(value.message_id),
         sender: principalBytesToString(value.sender),
         reporters: value.reporters.map(principalBytesToString),
+        reasons: value.reasons ?? [],
         flaggedCategories: value.flagged_categories,
         classificationFailed: value.classification_failed ?? false,
         isBlockedAttempt: value.is_blocked_attempt ?? false,

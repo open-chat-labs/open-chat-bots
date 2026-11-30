@@ -106,7 +106,8 @@ mod tests {
     use crate::msgpack;
     use crate::types::{
         AccessGate, BridgedUserId, ChatEvent, CryptoTransaction, MessageContent, P2PSwapStatus,
-        PendingCryptoTransaction, PollConfig, PollContent, SenderContext, TextContent,
+        PendingCryptoTransaction, PollConfig, PollContent, ReportReason, SenderContext,
+        TextContent,
     };
     use crate::utils::tolerant_enum::tests::backend::*;
     use serde::Serialize;
@@ -187,6 +188,12 @@ mod tests {
         pub enum BridgedUserId {
             Discord(u64),
             SomethingNew(u64),
+        }
+
+        #[derive(Serialize)]
+        pub enum ReportReason {
+            Scam,
+            SomethingNewWithoutData,
         }
     }
 
@@ -271,6 +278,20 @@ mod tests {
                 min_chit_earned: 10
             })),
             AccessGate::Unsupported("SomethingNew".to_string())
+        );
+    }
+
+    // So a moderation report whose reporter picked a reason added since doesn't stop the message
+    // it's in decoding
+    #[test]
+    fn unknown_report_reasons_decode_as_unsupported() {
+        assert_eq!(
+            decode::<ReportReason>(backend::ReportReason::Scam),
+            ReportReason::Scam
+        );
+        assert_eq!(
+            decode::<ReportReason>(backend::ReportReason::SomethingNewWithoutData),
+            ReportReason::Unsupported("SomethingNewWithoutData".to_string())
         );
     }
 

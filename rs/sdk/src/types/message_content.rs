@@ -698,6 +698,10 @@ pub struct ModerationReportContent {
     pub sender: UserId,
     /// Empty if the automated moderation raised it
     pub reporters: Vec<UserId>,
+    /// The reasons the reporters picked, each once. Empty for reports made before OpenChat sent
+    /// reasons
+    #[serde(default)]
+    pub reasons: Vec<ReportReason>,
     pub flagged_categories: u32,
     #[serde(default)]
     pub classification_failed: bool,
@@ -714,6 +718,27 @@ pub struct ModerationReportContent {
     #[serde(default)]
     pub authority_report: Option<AuthorityReportState>,
 }
+
+/// Why a user reported a message. A reason this SDK doesn't know yet decodes as `Unsupported`,
+/// with its name
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub enum ReportReason {
+    Threat,
+    ChildSexualAbuse,
+    NonConsensualSexual,
+    Sexual,
+    SelfHarm,
+    Violence,
+    Scam,
+    Unsupported(String),
+}
+
+tolerant_enum!(
+    ReportReason,
+    variants: [Unsupported],
+    units: [Threat, ChildSexualAbuse, NonConsensualSexual, Sexual, SelfHarm, Violence, Scam],
+    unknown: |kind| ReportReason::Unsupported(kind),
+);
 
 /// A state this SDK doesn't know yet decodes as `Unsupported`, with its name
 #[derive(Serialize, Clone, Debug)]

@@ -795,6 +795,8 @@ export type ModerationReportContent = {
     messageId: bigint;
     sender: string;
     reporters: string[];
+    // The reasons the reporters picked, each once; empty for reports made before reasons were sent
+    reasons: ReportReason[];
     flaggedCategories: number;
     classificationFailed: boolean;
     // True for a blocked re-post attempt report: it resolves with its original report
@@ -808,6 +810,15 @@ export type ModerationReportContent = {
     reportedAt: bigint;
     status: ModerationReportStatus;
 };
+
+export type ReportReason =
+    | "Threat"
+    | "ChildSexualAbuse"
+    | "NonConsensualSexual"
+    | "Sexual"
+    | "SelfHarm"
+    | "Violence"
+    | "Scam";
 
 export type AuthorityReport =
     | { kind: "due"; urgent: boolean }

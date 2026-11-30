@@ -8357,6 +8357,17 @@ export const Proposal = /* @__PURE__ */ Type.Union([
     }),
 ]);
 
+export type ReportReason = Static<typeof ReportReason>;
+export const ReportReason = /* @__PURE__ */ Type.Union([
+    Type.Literal("Threat"),
+    Type.Literal("ChildSexualAbuse"),
+    Type.Literal("NonConsensualSexual"),
+    Type.Literal("Sexual"),
+    Type.Literal("SelfHarm"),
+    Type.Literal("Violence"),
+    Type.Literal("Scam"),
+]);
+
 export type ModerationReportContent = Static<typeof ModerationReportContent>;
 export const ModerationReportContent = /* @__PURE__ */ Type.Object({
     report_index: Type.Optional(Type.BigInt()),
@@ -8366,6 +8377,7 @@ export const ModerationReportContent = /* @__PURE__ */ Type.Object({
     message_id: MessageId,
     sender: UserId,
     reporters: Type.Array(UserId),
+    reasons: Type.Optional(Type.Array(ReportReason)),
     flagged_categories: Type.Number(),
     classification_failed: Type.Optional(Type.Boolean()),
     auto_sanctioned: Type.Boolean(),
