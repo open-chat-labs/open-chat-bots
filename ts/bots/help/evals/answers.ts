@@ -17,9 +17,9 @@ const GRADER_MODEL = "gpt-6.1-terra";
 const AXES = ["grounded", "correct", "cited", "appropriate_refusal"] as const;
 const AT_ONCE = 6;
 
-// The least of each axis to ship with. The August results of the Python version this came from, with
-// gpt-5-mini, were 0.94 for appropriate_refusal.
-const PASS = { grounded: 0.95, correct: 0.95, cited: 0.95, appropriate_refusal: 0.92 };
+// The least of each axis to pass with: low enough that a run seldom fails by chance, so this catches
+// something breaking. To choose between models or prompts, compare several runs of each instead.
+const PASS = { grounded: 0.9, correct: 0.9, cited: 0.95, appropriate_refusal: 0.9 };
 
 type Grade = Record<(typeof AXES)[number], boolean | null> & { rationale: string };
 

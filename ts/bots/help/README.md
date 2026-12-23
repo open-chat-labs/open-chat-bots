@@ -98,8 +98,11 @@ questions, with `gpt-6-luna` answering and `gpt-6.1-terra` grading:
 `medium` was run before the grader was told that citations are shown apart from the answer's text, so
 its score for them is too low. It fails without that, for refusing and asking too often.
 
-`low` only just passes, so a run can fail by chance: compare which questions failed before blaming a
-change. The ones that fail nearly every time are g047, g055, g073 and g083.
+The results are against the first pass marks: 0.95 for grounded, correct and cited, and 0.92 for the
+last. `low` met those so narrowly that a run would often fail by chance, as the first on GitHub did, at
+0.94 for grounded. So they're now 0.9, but for cited, still 0.95. That catches something breaking, not
+a small drop, and `none` and `medium` would pass too. To choose between models or prompts, compare
+several runs of each. If a run does fail, see which questions did before blaming a change. The ones that fail nearly every time are g047, g055, g073 and g083.
 
 That was before the outdated help channel answers were rewritten or removed, which left 87 questions.
 `low` passed all 3 runs after it too: grounded 0.95, correct 0.95 to 0.97, cited 0.98 to 1, and right

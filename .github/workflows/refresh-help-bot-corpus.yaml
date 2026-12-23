@@ -88,7 +88,7 @@ jobs:
           {
             echo "OpenChat's pages have changed. This is the bot's copy of them, for you to look over. Once it's merged, run *Deploy HelpBot*."
             echo
-            echo "The answer eval passes narrowly, so it can fail by chance: see which questions failed before blaming the new text."
+            echo "The answer eval can fail by chance: see which questions failed before blaming the new text."
             echo
           } > "$RUNNER_TEMP/body.md"
           check "Embedding" npm run -s embed
