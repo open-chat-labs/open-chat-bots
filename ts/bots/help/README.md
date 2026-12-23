@@ -89,7 +89,7 @@ npm run eval                              # the answer eval, about $0.15
 
 ## The evals
 
-`evals/golden.jsonl` has 96 questions: ones it should answer, refuse or ask about, replies to its
+`evals/golden.jsonl` has 97 questions: ones it should answer, refuse or ask about, replies to its
 answers, replies that need no answer, and ones that try to talk it out of its rules. Retrieval and answers are measured apart, so a wrong answer can be put down
 to one or the other.
 
@@ -126,7 +126,13 @@ Then came replies, 9 more questions, and rules against asking back when it has n
 first day it was asked about the roadmap three ways, and each time asked what was meant. All 4 runs
 passed: grounded 0.91 to 0.96, correct 0.91 to 0.99, cited 1, and right to answer, ask or refuse 0.95 to
 0.96. Retrieval finds 97.0%. The grader is now told the help channel's address too, which it had been
-marking as unsupported. g050 and g062 now fail nearly every time as well.
+marking as unsupported.
+
+Then OpenChat's FAQs were brought up to date, and "When is the Android app coming?" got a question back
+every time, though the FAQ now says it's out. The prompt now has the model see if it can answer before it
+considers asking, and cover each kind of phone rather than ask which. 3 of 4 runs passed: right to answer,
+ask or refuse rose to 0.96 to 0.98, with grounded 0.90 to 0.96, correct 0.91 to 0.96 and cited 0.99 to 1.
+The other run missed for grounded by a hair, at 0.899.
 
 The *Check HelpBot* workflow runs the tests on each PR, and the answer eval when the prompt, model,
 retrieval, corpus or evals change. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.
