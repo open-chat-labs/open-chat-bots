@@ -1,0 +1,55 @@
+# Checks HelpBot on each PR that changes it. The tests include the retrieval eval, which is free. When
+# what decides its answers changes, it's also asked every question in the answer eval, and the PR
+# fails if the answers aren't good enough: about $0.15 a time, and never more than $2.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/help-bot-evals.yaml
+      - ts/bots/help/**
+      - ts/library/**
+
+name: Check HelpBot
+
+concurrency:
+  group: help-bot-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check HelpBot
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ts/bots/help
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the SDK
+        working-directory: ts/library
+        run: npm ci && npm run build
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Do its answers need checking?
+        id: answers
+        run: |
+          if git diff --quiet "origin/${GITHUB_BASE_REF}...HEAD" -- src/answer.ts src/openai.ts src/retrieval.ts corpus evals; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # A PR from a fork isn't given the key, so someone has to run it for them
+      - name: Answer eval
+        if: steps.answers.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          OPENAI_API_KEY: ${{ secrets.HELP_BOT_OPENAI_API_KEY }}
+        run: npm run eval -- --budget 2

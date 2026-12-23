@@ -158,7 +158,7 @@ export abstract class Message {
             content: this.content as MessageContent,
             finalised: this.#finalised,
             block_level_markdown: this.#blockLevelMarkdown ?? false,
-            og_previews: this.#ogPreviews ?? ogPreviews,
+            ...ogPreviewsArg(this.#ogPreviews ?? ogPreviews),
         };
     }
 
@@ -176,9 +176,15 @@ export abstract class Message {
             message_id: messageId,
             content: this.content as MessageContent,
             block_level_markdown: this.#blockLevelMarkdown ?? false,
-            og_previews: this.#ogPreviews ?? ogPreviews,
+            ...ogPreviewsArg(this.#ogPreviews ?? ogPreviews),
         };
     }
+}
+
+// Left out altogether when there are none, as TypeBox's Value.Parse turns an optional array that's
+// `undefined` into `[undefined]`, and then refuses it
+function ogPreviewsArg(previews: OgPreview[] | undefined): { og_previews?: OgPreview[] } {
+    return previews === undefined ? {} : { og_previews: previews };
 }
 
 export class TextMessage extends Message {

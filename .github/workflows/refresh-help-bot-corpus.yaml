@@ -1,0 +1,107 @@
+# Remakes HelpBot's corpus from OpenChat's own pages each week. If they've changed, it opens a PR with
+# the new text and how the bot does with it, for someone to merge and deploy.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+name: Refresh HelpBot's corpus
+
+concurrency:
+  group: refresh-help-bot-corpus
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PR_TITLE: "HelpBot: its corpus, from OpenChat's latest pages"
+
+jobs:
+  refresh:
+    name: Refresh HelpBot's corpus
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ts/bots/help
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Is a refresh already waiting to be merged?
+        id: waiting
+        run: |
+          open=$(gh pr list --state open --limit 100 --json url,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("refresh-help-bot-corpus-"))][0].url // ""')
+          [ -z "$open" ] || echo "::notice::Merge or close $open first"
+          echo "pr=$open" >> "$GITHUB_OUTPUT"
+      - name: Get OpenChat's pages
+        if: steps.waiting.outputs.pr == ''
+        uses: actions/checkout@v4
+        with:
+          repository: open-chat-labs/open-chat
+          path: open-chat
+          persist-credentials: false
+          sparse-checkout: |
+            frontend/app/src/i18n
+            frontend/app/src/web/features/marketing/learn
+            frontend/openchat-shared/src/domain
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Fails if a page has moved or is empty
+      - name: Remake the corpus
+        id: corpus
+        if: steps.waiting.outputs.pr == ''
+        run: |
+          (cd ../../library && npm ci && npm run build)
+          npm ci
+          npm run ingest -- "$GITHUB_WORKSPACE/open-chat"
+          if [ -z "$(git status --porcelain -- corpus)" ]; then
+            echo "::notice::Nothing has changed"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # GitHub doesn't run other workflows on a PR that a workflow opens, so it's checked here. A
+      # failure goes in the PR, rather than stopping it, as fixing it takes a person: a question may
+      # expect a chunk that's gone, for one.
+      - name: See how the bot does with it
+        if: steps.corpus.outputs.changed == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.HELP_BOT_OPENAI_API_KEY }}
+          NO_COLOR: "1"
+        run: |
+          check() {
+            if "${@:2}" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err"; then result=passed; else result=FAILED; fi
+            {
+              echo "**$1: $result**"
+              echo
+              echo '~~~~'
+              cat "$RUNNER_TEMP/out"
+              [ "$result" = passed ] || tail -n 20 "$RUNNER_TEMP/err"
+              echo '~~~~'
+              echo
+            } | cut -c1-1000 | head -c 15000 | tee -a "$RUNNER_TEMP/body.md"
+          }
+          {
+            echo "OpenChat's pages have changed. This is the bot's copy of them, for you to look over. Once it's merged, run *Deploy HelpBot*."
+            echo
+            echo "The answer eval can fail by chance: see which questions failed before blaming the new text."
+            echo
+          } > "$RUNNER_TEMP/body.md"
+          check "Embedding" npm run -s embed
+          check "Tests, with the retrieval eval" npm test
+          check "Answer eval" npm run -s eval -- --budget 2
+      - name: Open the PR
+        if: steps.corpus.outputs.changed == 'true'
+        run: |
+          branch="refresh-help-bot-corpus-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add corpus
+          git commit -m "$PR_TITLE"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          gh pr create --base main --head "$branch" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/body.md"
