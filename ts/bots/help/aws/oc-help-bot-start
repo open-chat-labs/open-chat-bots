@@ -1,0 +1,47 @@
+#!/bin/sh
+# Starts HelpBot on its EC2 host, for the systemd unit `oc-help-bot`, installed as
+# /usr/local/bin/oc-help-bot-start: pulls the image `oc-help-bot:latest` from ECR, writes the config
+# from SSM Parameter Store's /oc-help-bot/* to /run, readable only by root, and runs the image with
+# it. Its port, 3200 in the container, is 8085 on the host, as 8080 to 8084 are the bridges', the
+# price service's, the MiniApp service's and MiniGameBot's. Logs go to CloudWatch, in /oc/help-bot,
+# which is made beforehand.
+set -eu
+umask 077
+REGION=us-east-1
+IMAGE=253040722768.dkr.ecr.us-east-1.amazonaws.com/oc-help-bot:latest
+DIR=/run/oc-help-bot
+
+aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+docker pull "$IMAGE"
+
+# A key spans lines, which an env file can't hold, so its newlines are written as `\n`, which the
+# SDK turns back
+get_key() {
+    aws ssm get-parameter --region "$REGION" --with-decryption --name "/oc-help-bot/$1" \
+        --query Parameter.Value --output text > "$DIR/key"
+    awk 'NF { printf "%s\\n", $0 }' "$DIR/key"
+    rm "$DIR/key"
+}
+mkdir -p "$DIR"
+IDENTITY_PRIVATE=$(get_key IDENTITY_PRIVATE)
+OC_PUBLIC=$(get_key OC_PUBLIC)
+{
+    echo "IC_HOST=https://icp-api.io"
+    echo "STORAGE_INDEX_CANISTER=rturd-qaaaa-aaaaf-aabaq-cai"
+    echo "ANSWERS_URL=http://oc-help-answers:8000"
+    printf 'IDENTITY_PRIVATE=%s\n' "$IDENTITY_PRIVATE"
+    printf 'OC_PUBLIC=%s\n' "$OC_PUBLIC"
+} > "$DIR/env"
+
+docker network inspect oc-help > /dev/null 2>&1 || docker network create oc-help > /dev/null 2>&1 \
+    || docker network inspect oc-help > /dev/null
+
+exec docker run --rm --name oc-help-bot \
+    --network oc-help \
+    --memory 256m \
+    --env-file "$DIR/env" \
+    -p 8085:3200 \
+    --log-driver awslogs \
+    --log-opt awslogs-region="$REGION" \
+    --log-opt awslogs-group=/oc/help-bot \
+    "$IMAGE"
