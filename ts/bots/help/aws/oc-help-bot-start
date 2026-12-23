@@ -4,12 +4,14 @@
 # from SSM Parameter Store's /oc-help-bot/* to /run, readable only by root, and runs the image with
 # it. Its port, 3200 in the container, is 8085 on the host, as 8080 to 8084 are the bridges', the
 # price service's, the MiniApp service's and MiniGameBot's. Logs go to CloudWatch, in /oc/help-bot,
-# which is made beforehand.
+# which is made beforehand. What it's spent on OpenAI is kept in /var/lib/oc-help-bot, so that a
+# restart or a deploy doesn't start its budget again.
 set -eu
 umask 077
 REGION=us-east-1
 IMAGE=253040722768.dkr.ecr.us-east-1.amazonaws.com/oc-help-bot:latest
 DIR=/run/oc-help-bot
+DATA=/var/lib/oc-help-bot
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${IMAGE%%/*}"
 docker pull "$IMAGE"
@@ -22,24 +24,33 @@ get_key() {
     awk 'NF { printf "%s\\n", $0 }' "$DIR/key"
     rm "$DIR/key"
 }
-mkdir -p "$DIR"
+get() {
+    aws ssm get-parameter --region "$REGION" --with-decryption --name "/oc-help-bot/$1" \
+        --query Parameter.Value --output text
+}
+# The image runs as `node`, uid 1000, which writes what's been spent
+mkdir -p "$DIR" "$DATA"
+chown 1000:1000 "$DATA"
 IDENTITY_PRIVATE=$(get_key IDENTITY_PRIVATE)
 OC_PUBLIC=$(get_key OC_PUBLIC)
+OPENAI_API_KEY=$(get OPENAI_API_KEY)
+BUDGET_DAY_USD=$(get BUDGET_DAY_USD)
+BUDGET_MONTH_USD=$(get BUDGET_MONTH_USD)
 {
     echo "IC_HOST=https://icp-api.io"
     echo "STORAGE_INDEX_CANISTER=rturd-qaaaa-aaaaf-aabaq-cai"
-    echo "ANSWERS_URL=http://oc-help-answers:8000"
+    echo "SPEND_FILE=/data/spend.json"
+    printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY"
+    printf 'BUDGET_DAY_USD=%s\n' "$BUDGET_DAY_USD"
+    printf 'BUDGET_MONTH_USD=%s\n' "$BUDGET_MONTH_USD"
     printf 'IDENTITY_PRIVATE=%s\n' "$IDENTITY_PRIVATE"
     printf 'OC_PUBLIC=%s\n' "$OC_PUBLIC"
 } > "$DIR/env"
 
-docker network inspect oc-help > /dev/null 2>&1 || docker network create oc-help > /dev/null 2>&1 \
-    || docker network inspect oc-help > /dev/null
-
 exec docker run --rm --name oc-help-bot \
-    --network oc-help \
     --memory 256m \
     --env-file "$DIR/env" \
+    -v "$DATA":/data \
     -p 8085:3200 \
     --log-driver awslogs \
     --log-opt awslogs-region="$REGION" \

@@ -27,6 +27,7 @@ COPY --from=build /src/library/node_modules/ library/node_modules/
 COPY --from=build /src/bots/help/package.json bots/help/
 COPY --from=build /src/bots/help/node_modules/ bots/help/node_modules/
 COPY --from=build /src/bots/help/dist/ bots/help/dist/
+COPY --from=build /src/bots/help/corpus/ bots/help/corpus/
 USER node
 EXPOSE 3200
 WORKDIR /app/bots/help

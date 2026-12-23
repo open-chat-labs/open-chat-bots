@@ -1,5 +1,4 @@
-// `/ask <question>`: posts a placeholder, asks the answering service, then replaces the placeholder
-// with the answer
+// `/ask <question>`: posts a placeholder, finds the answer, then replaces the placeholder with it
 import {
     BadRequestError,
     argumentsInvalid,
@@ -8,14 +7,17 @@ import {
     type Message,
 } from "@open-ic/openchat-botclient-ts";
 import type { Request, Response } from "express";
-import type { AskService } from "./answers";
+import type { Answer, Answerer } from "./answer";
+import type { Budget } from "./budget";
+import type { Chunk } from "./corpus";
 import { MAX_QUESTION_LENGTH, PLACEHOLDER } from "./definition";
-import { FAILED, formatAnswer } from "./format";
+import { formatAnswer } from "./format";
 import type { RateLimiter, Seen } from "./limits";
 
 export type Deps = {
     factory: BotClientFactory;
-    ask: AskService;
+    answerer: Answerer;
+    budget: Budget;
     limiter: RateLimiter;
     seen: Seen;
 };
@@ -68,18 +70,28 @@ export async function executeCommand(req: Request, res: Response, deps: Deps): P
 }
 
 async function answer(client: BotClient, question: string, posted: Promise<void>, deps: Deps) {
-    let text: string;
-    try {
-        const found = await deps.ask(question, String(client.messageId ?? ""));
-        text = formatAnswer(found, client.chatScope);
-    } catch (err) {
-        console.error("Couldn't get an answer:", err);
-        text = FAILED;
-    }
-    const message = await textMessage(client, text, true);
+    const started = Date.now();
+    const found = await deps.answerer.answer(question);
+    logAnswer(client, question, found, Date.now() - started, deps.budget);
+    const message = await textMessage(client, formatAnswer(found, client.chatScope), true);
     // Or the placeholder could arrive last
     await posted;
     await send(client, message);
+}
+
+/**
+ * One line of JSON for each question, to trace a bad answer to what was retrieved for it, and to
+ * find new questions for the evals. The alarms count its `outcome`s. It doesn't say who asked.
+ */
+function logAnswer(client: BotClient, question: string, found: Answer, ms: number, budget: Budget) {
+    const ids = (chunks: Chunk[]) => chunks.map((chunk) => chunk.id);
+    const detail =
+        found.kind === "pages"
+            ? { outcome: `pages_${found.reason}`, pages: ids(found.pages) }
+            : { outcome: found.kind, retrieved: ids(found.retrieved), cited: ids(found.citations) };
+    const { dayUsd, monthUsd } = budget.spent;
+    const messageId = client.messageId?.toString();
+    console.log(JSON.stringify({ event: "question", messageId, question, ...detail, ms, dayUsd, monthUsd }));
 }
 
 /** Posts a message, or on failure logs it: by now there's no one to tell */

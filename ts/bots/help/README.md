@@ -4,28 +4,74 @@ Answers questions about OpenChat. `/ask <question>` posts "Looking that up ...",
 with an answer and links to the pages it came from. In a direct chat with the bot, any message is a
 question.
 
-The answers come from a separate Python service,
-[openchat_help_cli](https://github.com/julianjelfs/openchat_help_cli), which holds the corpus, the
-prompts and the evals. The bot has none of that. It does the parts that belong to OpenChat:
+## How it answers
 
-- It checks OpenChat signed the command, with the SDK.
-- It answers each command once, however often it's sent.
+1. It embeds the question with `text-embedding-3-large`, and finds the 5 nearest of the corpus's 206
+   chunks. The corpus's embeddings are in git, so this is a loop over an array, with no database.
+2. A small model answers from those 5 alone. It first decides whether to answer, to ask what was
+   meant, or to say it doesn't know.
+3. The bot drops any citation of a chunk the model wasn't shown, then links to the pages of the rest.
+
+`src/answer.ts` has the model, its effort and the prompt.
+
+### The budget
+
+`BUDGET_DAY_USD` and `BUDGET_MONTH_USD` can't be passed. Before each call to OpenAI, the bot takes the
+most that call could cost from both, and writes that to disk. It gives back what wasn't used when the
+call's done. If the record can't be read or written, no calls are made.
+
+Once either is spent, or when OpenAI fails, the bot doesn't leave people with an error. It finds pages
+by the words they share with the question, which costs nothing, says it can't write an answer, and
+links to the closest 3.
+
+The costs come from the prices in `src/openai.ts`. If OpenAI raises its prices, change them there.
+Set a budget on the OpenAI project as well.
+
+### What else it does
+
+- It checks OpenChat signed the command, with the SDK, and answers each command once.
 - It allows each user 10 questions in 10 minutes. Over that, only they see a message saying so.
-- When the service fails or takes over 90 seconds, it says it couldn't look the answer up.
-- When the answer is "I don't know", the service suggests the help channel. In the help channel
-  itself, the bot says someone there may be able to help.
-- It passes the command's message id to the service, which logs it with the question and what was
-  retrieved, so a bad answer can be traced.
+- It logs a line of JSON for each question: what was retrieved and cited, how it ended, how long it
+  took and what's been spent. It doesn't log who asked.
+
+## The corpus
+
+| File | From |
+|---|---|
+| `faq`, `blog`, `guidelines`, `terms`, `privacy` | OpenChat's own pages, by `npm run ingest` |
+| `help` | 14 answers from the help channel, each picked and approved by a person |
+
+To bring it up to date:
+
+```bash
+npm run ingest -- ../../../../open-chat   # then look over the diff
+npm run embed                             # embeds only what's changed; the lot costs about a cent
+npm test                                  # with the retrieval eval
+npm run eval                              # the answer eval, an estimated $0.60
+```
+
+## The evals
+
+`evals/golden.jsonl` has 88 questions: ones it should answer, refuse or ask about, and ones that try to
+talk it out of its rules. Retrieval and answers are measured apart, so a wrong answer can be put down
+to one or the other.
+
+- **Retrieval** runs with the tests. They fail if the top 5 chunks have under 95% of those expected,
+  or if the search by words alone finds under 75% in its top 3.
+- **Answers** are graded by a stronger model on whether they're grounded, correct, cited, and refused
+  only when they should be. `npm run eval` exits 1 if any is too low. To try another model, add its
+  price to `src/openai.ts`, then `npm run eval -- --model <model> --effort <effort>`. Results are
+  written to `evals/results`.
+
+The *Check HelpBot* workflow runs the tests on each PR, and the answer eval when the prompt, model,
+retrieval, corpus or evals change. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.
+
+This began as a Python project, [openchat_help_cli](https://github.com/julianjelfs/openchat_help_cli),
+which has the experiments behind these choices and the results of each.
 
 ## Running it locally
 
-With a local OpenChat running, start the service from its own repo:
-
-```bash
-OPENAI_API_KEY=sk-... uv run serve-ocqa
-```
-
-Then the bot, having built the SDK once with `npm ci` in `ts/library`:
+With a local OpenChat running, and having built the SDK once with `npm ci` in `ts/library`:
 
 ```bash
 cp .env.example .env   # then fill it in; `../open-chat/scripts/get-public-key.sh` prints OC_PUBLIC
@@ -37,7 +83,7 @@ It prints its principal as it starts. Register it at `http://localhost:3200` wit
 install it in a group, and run `/ask`.
 
 `npm test` runs the command from OpenChat's request to the messages posted, with only the calls to
-OpenChat and the service faked. `npm run check` type-checks it.
+OpenChat and OpenAI faked. `npm run check` type-checks it.
 
 ## Config
 
@@ -48,18 +94,15 @@ OpenChat and the service faked. `npm run check` type-checks it.
 | `IC_HOST` | The IC: `http://127.0.0.1:8080` locally, `https://icp-api.io` on mainnet. |
 | `IDENTITY_PRIVATE` | The bot's identity, a secp256k1 private key in PEM. |
 | `STORAGE_INDEX_CANISTER` | OpenChat's StorageIndex canister. |
-| `ANSWERS_URL` | The answering service. |
+| `OPENAI_API_KEY` | |
+| `BUDGET_DAY_USD`, `BUDGET_MONTH_USD` | The most to spend on OpenAI in a day and a month, in UTC. |
+| `SPEND_FILE` | Where what's been spent is kept. |
 
 ## Deploying
 
-Both run on the EC2 instance `i-0198f9d466e519454` in us-east-1, beside the bridges and MiniGameBot:
-
-| Container | Port | Logs | Deployed by |
-|---|---|---|---|
-| `oc-help-bot` | 8085, through CloudFront | `/oc/help-bot` | the *Deploy HelpBot* workflow, run by hand from `main` |
-| `oc-help-answers` | none on the host, only the docker network `oc-help` | `/oc/help-answers` | `scripts/push-image.sh --restart` in its own repo |
-
-The workflow installs the systemd units and start scripts of both, from [`aws/`](aws).
+It runs on the EC2 instance `i-0198f9d466e519454` in us-east-1, beside the bridges and MiniGameBot, on
+port 8085 behind CloudFront. The *Deploy HelpBot* workflow, run by hand from `main`, pushes its image
+and installs its systemd unit and start script from [`aws/`](aws). It logs to `/oc/help-bot`.
 
 ### Setting it up
 
@@ -70,9 +113,7 @@ Once, by hand, before the first deploy, with credentials for the OpenChat AWS ac
    ```bash
    export AWS_REGION=us-east-1
    aws ecr create-repository --repository-name oc-help-bot
-   aws ecr create-repository --repository-name oc-help-answers
    aws logs create-log-group --log-group-name /oc/help-bot
-   aws logs create-log-group --log-group-name /oc/help-answers
    ```
 
 2. **Config.** From the `open-chat` repo, for its public key. Keep `help-bot.pem` out of git, and
@@ -85,6 +126,8 @@ Once, by hand, before the first deploy, with credentials for the OpenChat AWS ac
    aws ssm put-parameter --name /oc-help-bot/OC_PUBLIC --type String --value file://oc-public.pem
    read -rs KEY   # paste the OpenAI key: a key of its own, with a monthly budget set
    aws ssm put-parameter --name /oc-help-bot/OPENAI_API_KEY --type SecureString --value "$KEY"
+   aws ssm put-parameter --name /oc-help-bot/BUDGET_DAY_USD --type String --value 0.25
+   aws ssm put-parameter --name /oc-help-bot/BUDGET_MONTH_USD --type String --value 2
    ```
 
 3. **The host's role,** `oc-discord-bridge`, from this folder:
@@ -110,9 +153,10 @@ Once, by hand, before the first deploy, with credentials for the OpenChat AWS ac
    with the ECR repository `oc-help-bot` and the parameter `/oc-help-bot/PUBLIC_URL` in place of
    MiniGameBot's. Its trust policy is the same.
 
-7. **Deploy.** Push the answering service's image first, with `./scripts/push-image.sh` in its repo,
-   then run *Deploy HelpBot* from `main`.
+7. **Deploy.** Run *Deploy HelpBot* from `main`.
 
 8. **Register the bot** with `/register_bot`: its endpoint is the `PUBLIC_URL`, and its principal is
    the one it logs as it starts. Install it in a private group and try it there before the help
    channel. After a deploy that changes the definition, run `/update_bot`.
+
+9. **Alarms,** for when it's down, OpenAI's failing or the budget's spent: `./aws/alarms.sh <email>`.

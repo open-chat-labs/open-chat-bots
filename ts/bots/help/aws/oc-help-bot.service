@@ -1,5 +1,5 @@
 # The systemd unit of HelpBot on its EC2 host: /etc/systemd/system/oc-help-bot.service. It runs
-# `oc-help-bot-start`, which pulls the image `oc-help-botatest` from ECR and runs it. The deploy workflow
+# `oc-help-bot-start`, which pulls the bot's latest image from ECR and runs it. The deploy workflow
 # installs both from this folder.
 [Unit]
 Description=OpenChat HelpBot

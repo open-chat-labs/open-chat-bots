@@ -1,8 +1,7 @@
 # Deploys HelpBot to its EC2 host, which it shares with the bridges, MiniGameBot, the price
-# service and the MiniApp service: pushes its image to ECR as `latest`, installs the host's systemd units and
-# start scripts from ts/bots/help/aws as they are in this commit, then restarts the bot, which pulls
-# `latest` as it starts. The answering service's image is pushed from its own repo; this installs its
-# unit, and starts it if it isn't running. The rest of the setup is in ts/bots/help/README.md.
+# service and the MiniApp service: pushes its image to ECR as `latest`, installs the host's systemd unit and
+# start script from ts/bots/help/aws as they are in this commit, then restarts the bot, which pulls
+# `latest` as it starts. The rest of the setup is in ts/bots/help/README.md.
 on:
   workflow_dispatch:
   # Builds it, without deploying, when this workflow, the bot or the SDK it's built with changes
@@ -69,20 +68,15 @@ jobs:
       - name: Install and restart the bot
         if: github.event_name == 'workflow_dispatch'
         run: |
-          install="set -eu"
-          for name in oc-help-answers oc-help-bot; do
-            start=$(base64 -w0 "ts/bots/help/aws/$name-start")
-            unit=$(base64 -w0 "ts/bots/help/aws/$name.service")
-            install="$install
-          echo $start | base64 -d > /usr/local/bin/$name-start.new
-          chmod 755 /usr/local/bin/$name-start.new
-          mv /usr/local/bin/$name-start.new /usr/local/bin/$name-start
-          echo $unit | base64 -d > /etc/systemd/system/$name.service"
-          done
-          install="$install
+          start=$(base64 -w0 ts/bots/help/aws/oc-help-bot-start)
+          unit=$(base64 -w0 ts/bots/help/aws/oc-help-bot.service)
+          install="set -eu
+          echo $start | base64 -d > /usr/local/bin/oc-help-bot-start.new
+          chmod 755 /usr/local/bin/oc-help-bot-start.new
+          mv /usr/local/bin/oc-help-bot-start.new /usr/local/bin/oc-help-bot-start
+          echo $unit | base64 -d > /etc/systemd/system/oc-help-bot.service
           systemctl daemon-reload
-          systemctl enable -q oc-help-answers oc-help-bot
-          systemctl start oc-help-answers"
+          systemctl enable -q oc-help-bot"
           restart='set -eu
           fail() {
             echo "HelpBot $1. systemd keeps restarting it. Its logs are in CloudWatch, in /oc/help-bot."
@@ -94,8 +88,6 @@ jobs:
           if ! systemctl is-active -q oc-help-bot || [ "$(systemctl show -p MainPID --value oc-help-bot)" != "$pid" ]; then
             fail "did not stay up"
           fi
-          docker exec oc-help-bot wget -qO- http://oc-help-answers:8000/health \
-            || fail "is up, but cannot reach the answering service, whose logs are in /oc/help-answers"
           docker inspect --format "Running {{.Config.Image}} ({{.Image}})" oc-help-bot
           # The previous image, which each deploy leaves untagged. Pruning fails while another
           # deploy prunes the same host, which is no reason to fail this one.

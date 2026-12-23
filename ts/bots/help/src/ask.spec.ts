@@ -1,13 +1,15 @@
 // The command from OpenChat's request to the messages posted, with real tokens and the SDK's own
-// checks of them. Only the calls out are faked: posting to OpenChat, and the answering service.
+// checks of them. Only the calls out are faked: posting to OpenChat, and OpenAI's answers.
 import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { BotClient, BotClientFactory, type Message } from "@open-ic/openchat-botclient-ts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Answer } from "./answers";
+import type { Answer, Answerer } from "./answer";
 import { createApp } from "./app";
+import { Budget } from "./budget";
+import type { Chunk } from "./corpus";
 import { PLACEHOLDER } from "./definition";
-import { FAILED, UNKNOWN_IN_HELP_CHANNEL } from "./format";
+import { UNKNOWN_IN_HELP_CHANNEL } from "./format";
 import { RateLimiter, Seen } from "./limits";
 
 const openchatKey = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -53,13 +55,21 @@ function command({ question = "How do I buy CHAT?", chat, key }: CommandOptions 
     return `${unsigned}.${signature.toString("base64url")}`;
 }
 
+const CHUNK: Chunk = {
+    id: "faq:buychat",
+    source: "faq",
+    title: "How do I buy CHAT tokens?",
+    text: "On an exchange.",
+    url: "https://oc.app/faq?q=buychat",
+};
 const ANSWER: Answer = {
-    answer: "On an exchange.",
-    citations: [{ url: "https://oc.app/faq?q=buychat", title: "How do I buy CHAT tokens?" }],
-    refused: false,
+    kind: "answer",
+    text: "On an exchange.",
+    citations: [CHUNK],
+    retrieved: [CHUNK],
 };
 
-const ask = vi.fn(async (_question: string, _requestId: string): Promise<Answer> => ANSWER);
+const ask = vi.fn(async (_question: string): Promise<Answer> => ANSWER);
 let posted: { text?: string; finalised: boolean }[];
 let base: string;
 let close: () => void;
@@ -80,7 +90,10 @@ beforeEach(async () => {
         openStorageCanisterId: "rturd-qaaaa-aaaaf-aabaq-cai",
     });
     const limiter = new RateLimiter(3, 60_000);
-    const server = createApp({ factory, ask, limiter, seen: new Seen(60_000) }).listen(0);
+    const answerer = { answer: ask } as unknown as Answerer;
+    const budget = new Budget({ dayUsd: 1, monthUsd: 1 });
+    const deps = { factory, answerer, budget, limiter, seen: new Seen(60_000) };
+    const server = createApp(deps).listen(0);
     await new Promise<void>((resolve) => server.once("listening", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     close = () => server.close();
@@ -140,20 +153,22 @@ it("stops paying for answers to a user who's over the limit", async () => {
     expect(ask).toHaveBeenCalledTimes(3);
 });
 
-it("says so when the answering service fails, rather than leave the placeholder", async () => {
-    ask.mockRejectedValue(new Error("down"));
+it("links to the closest pages when the budget's spent", async () => {
+    ask.mockResolvedValue({ kind: "pages", pages: [CHUNK], reason: "month" });
     await execute(command());
-    expect(await finalMessage()).toBe(FAILED);
+    const text = await finalMessage();
+    expect(text).toContain("limit for writing answers this month");
+    expect(text).toContain(`[${CHUNK.title}](${CHUNK.url})`);
 });
 
 it("doesn't send someone in the help channel to the help channel", async () => {
-    ask.mockResolvedValue({ answer: "Ask in the help channel", citations: [], refused: true });
+    ask.mockResolvedValue({ kind: "refuse", text: "Ask there", citations: [], retrieved: [] });
     await execute(command({ chat: { Channel: [HELP_COMMUNITY, 3798400021] } }));
     expect(await finalMessage()).toBe(UNKNOWN_IN_HELP_CHANNEL);
 });
 
 it("can't be made to notify everyone", async () => {
-    ask.mockResolvedValue({ ...ANSWER, answer: "Hello @everyone", citations: [] });
+    ask.mockResolvedValue({ kind: "clarify", text: "Hi @everyone", citations: [], retrieved: [] });
     await execute(command());
     expect(await finalMessage()).not.toContain("@everyone");
 });

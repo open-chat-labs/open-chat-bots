@@ -1,11 +1,16 @@
+import type { Limits } from "./budget";
+
 export type Config = {
     port: number;
     openchatPublicKey: string;
     icHost: string;
     identityPrivateKey: string;
     openStorageCanisterId: string;
-    /** The answering service, which only the bot can reach */
-    answersUrl: string;
+    openaiKey: string;
+    limits: Limits;
+    /** Where what's been spent is kept between restarts */
+    spendFile: string;
+    corpusDir: string;
 };
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
@@ -16,12 +21,21 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
         }
         return value;
     };
+    // Not a default, so that how much can be spent is always someone's decision
+    const usd = (name: string): number => {
+        const value = Number(required(name));
+        if (!(value >= 0)) throw new Error(`${name} must be a number of dollars`);
+        return value;
+    };
     return {
         port: Number(env.PORT || 3200),
         openchatPublicKey: required("OC_PUBLIC"),
         icHost: required("IC_HOST"),
         identityPrivateKey: required("IDENTITY_PRIVATE"),
         openStorageCanisterId: required("STORAGE_INDEX_CANISTER"),
-        answersUrl: required("ANSWERS_URL").replace(/\/$/, ""),
+        openaiKey: required("OPENAI_API_KEY"),
+        limits: { dayUsd: usd("BUDGET_DAY_USD"), monthUsd: usd("BUDGET_MONTH_USD") },
+        spendFile: required("SPEND_FILE"),
+        corpusDir: env.CORPUS_DIR || "./corpus",
     };
 }

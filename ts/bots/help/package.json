@@ -6,8 +6,11 @@
     "main": "dist/server.js",
     "scripts": {
         "build": "tsc -p tsconfig.json",
-        "check": "tsc --noEmit -p tsconfig.json",
+        "check": "tsc -p tsconfig.check.json",
         "dev": "tsx watch src/server.ts",
+        "embed": "tsx evals/embed.ts",
+        "eval": "tsx evals/answers.ts",
+        "ingest": "tsx ingest/ingest.ts",
         "start": "node dist/server.js",
         "test": "vitest run"
     },

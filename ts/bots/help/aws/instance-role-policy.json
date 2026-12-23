@@ -21,10 +21,7 @@
         "ecr:GetDownloadUrlForLayer",
         "ecr:BatchCheckLayerAvailability"
       ],
-      "Resource": [
-        "arn:aws:ecr:us-east-1:253040722768:repository/oc-help-bot",
-        "arn:aws:ecr:us-east-1:253040722768:repository/oc-help-answers"
-      ]
+      "Resource": "arn:aws:ecr:us-east-1:253040722768:repository/oc-help-bot"
     },
     {
       "Sid": "Logs",
@@ -33,10 +30,7 @@
         "logs:CreateLogStream",
         "logs:PutLogEvents"
       ],
-      "Resource": [
-        "arn:aws:logs:us-east-1:253040722768:log-group:/oc/help-bot:*",
-        "arn:aws:logs:us-east-1:253040722768:log-group:/oc/help-answers:*"
-      ]
+      "Resource": "arn:aws:logs:us-east-1:253040722768:log-group:/oc/help-bot:*"
     }
   ]
 }
