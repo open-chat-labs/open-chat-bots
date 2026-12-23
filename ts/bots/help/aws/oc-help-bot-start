@@ -36,6 +36,8 @@ OC_PUBLIC=$(get_key OC_PUBLIC)
 OPENAI_API_KEY=$(get OPENAI_API_KEY)
 BUDGET_DAY_USD=$(get BUDGET_DAY_USD)
 BUDGET_MONTH_USD=$(get BUDGET_MONTH_USD)
+# It has none until it's registered, and does without
+BOT_ID=$(get BOT_ID || true)
 {
     echo "IC_HOST=https://icp-api.io"
     echo "STORAGE_INDEX_CANISTER=rturd-qaaaa-aaaaf-aabaq-cai"
@@ -43,6 +45,7 @@ BUDGET_MONTH_USD=$(get BUDGET_MONTH_USD)
     printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY"
     printf 'BUDGET_DAY_USD=%s\n' "$BUDGET_DAY_USD"
     printf 'BUDGET_MONTH_USD=%s\n' "$BUDGET_MONTH_USD"
+    printf 'BOT_ID=%s\n' "$BOT_ID"
     printf 'IDENTITY_PRIVATE=%s\n' "$IDENTITY_PRIVATE"
     printf 'OC_PUBLIC=%s\n' "$OC_PUBLIC"
 } > "$DIR/env"

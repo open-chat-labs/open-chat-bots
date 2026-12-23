@@ -11,6 +11,8 @@ export type Config = {
     /** Where what's been spent is kept between restarts */
     spendFile: string;
     corpusDir: string;
+    /** The bot's user id, which it has once it's registered */
+    botId?: string;
 };
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
@@ -37,5 +39,6 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
         limits: { dayUsd: usd("BUDGET_DAY_USD"), monthUsd: usd("BUDGET_MONTH_USD") },
         spendFile: required("SPEND_FILE"),
         corpusDir: env.CORPUS_DIR || "./corpus",
+        botId: env.BOT_ID || undefined,
     };
 }

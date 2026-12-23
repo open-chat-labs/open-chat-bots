@@ -2,6 +2,7 @@
 // Run it after changing either. The whole corpus costs about a cent.
 import "dotenv/config";
 import fs from "node:fs";
+import { searchText } from "../src/answer";
 import { Budget } from "../src/budget";
 import { Vectors } from "../src/corpus";
 import { EMBEDDING_MODEL, OpenAI } from "../src/openai";
@@ -33,7 +34,7 @@ async function main(): Promise<void> {
     if (!key) throw new Error("OPENAI_API_KEY must be set");
     const openai = new OpenAI(key, budget);
     await update(CHUNK_VECTORS, corpus().map((chunk) => chunk.text), openai);
-    await update(QUESTION_VECTORS, cases().map((c) => c.question), openai);
+    await update(QUESTION_VECTORS, cases().map((c) => searchText(c.question, c.turns)), openai);
     console.log(`$${budget.spent.dayUsd.toFixed(4)}`);
 }
 

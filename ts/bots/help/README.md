@@ -2,17 +2,30 @@
 
 Answers questions about OpenChat. `/ask <question>` posts "Looking that up ...", then replaces it
 with an answer and links to the pages it came from. In a direct chat with the bot, any message is a
-question.
+question. Reply to one of its answers, and it answers that too, without `/ask`.
 
 ## How it answers
 
-1. It embeds the question with `text-embedding-3-large`, and finds the 5 nearest of the corpus's 203
+1. It embeds the question with `text-embedding-3-large`, and finds the 5 nearest of the corpus's 204
    chunks. The corpus's embeddings are in git, so this is a loop over an array, with no database.
 2. A small model answers from those 5 alone. It first decides whether to answer, to ask what was
    meant, or to say it doesn't know.
 3. The bot drops any citation of a chunk the model wasn't shown, then links to the pages of the rest.
 
 `src/answer.ts` has the model, its effort and the prompt.
+
+### Replies
+
+OpenChat sends the bot, at `/notify`, every message in the groups and public channels where it's allowed
+to read messages. It drops all but replies to its own answers, without logging or keeping them. For a
+reply, it follows the messages back through OpenChat, for up to 3 questions and answers, and gives those
+to the model with the reply. It says nothing to one that needs no answer, such as thanks.
+
+- OpenChat sends bots nothing from a community's private channels, so there it only answers `/ask`.
+- In a direct chat every message is a command, which doesn't say what it replies to, so the bot keeps the
+  last question and answer in memory for 10 minutes.
+- It has to know its own user id, `BOT_ID`, to know its own messages.
+- Whoever installed it before this has to allow it to read messages, or install it again.
 
 ### The budget
 
@@ -30,7 +43,8 @@ Set a budget on the OpenAI project as well.
 ### What else it does
 
 - It checks OpenChat signed the command, with the SDK, and answers each command once.
-- It allows each user 10 questions in 10 minutes. Over that, only they see a message saying so.
+- It allows each user 10 questions in 10 minutes. Over that, only they see a message saying so, or,
+  for a reply, nothing.
 - It logs a line of JSON for each question: what was retrieved and cited, how it ended, how long it
   took and what's been spent. It doesn't log who asked.
 
@@ -40,7 +54,7 @@ Set a budget on the OpenAI project as well.
 |---|---|
 | `faq`, `blog`, `guidelines`, `terms`, `privacy` | OpenChat's own pages, by `npm run ingest` |
 | `help` | 9 answers from the help channel, each picked and approved by a person |
-| `manual` | Answers written by hand, with `npm run add-answer` |
+| `manual` | 3 answers written by hand, with `npm run add-answer` |
 
 ### Adding an answer
 
@@ -75,8 +89,8 @@ npm run eval                              # the answer eval, about $0.15
 
 ## The evals
 
-`evals/golden.jsonl` has 87 questions: ones it should answer, refuse or ask about, and ones that try to
-talk it out of its rules. Retrieval and answers are measured apart, so a wrong answer can be put down
+`evals/golden.jsonl` has 96 questions: ones it should answer, refuse or ask about, replies to its
+answers, replies that need no answer, and ones that try to talk it out of its rules. Retrieval and answers are measured apart, so a wrong answer can be put down
 to one or the other.
 
 - **Retrieval** runs with the tests. They fail if the top 5 chunks have under 95% of those expected,
@@ -107,6 +121,12 @@ several runs of each. If a run does fail, see which questions did before blaming
 That was before the outdated help channel answers were rewritten or removed, which left 87 questions.
 `low` passed all 3 runs after it too: grounded 0.95, correct 0.95 to 0.97, cited 0.98 to 1, and right
 to answer, ask or refuse 0.94 to 0.95.
+
+Then came replies, 9 more questions, and rules against asking back when it has no answer anyway: on its
+first day it was asked about the roadmap three ways, and each time asked what was meant. All 4 runs
+passed: grounded 0.91 to 0.96, correct 0.91 to 0.99, cited 1, and right to answer, ask or refuse 0.95 to
+0.96. Retrieval finds 97.0%. The grader is now told the help channel's address too, which it had been
+marking as unsupported. g050 and g062 now fail nearly every time as well.
 
 The *Check HelpBot* workflow runs the tests on each PR, and the answer eval when the prompt, model,
 retrieval, corpus or evals change. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.
@@ -142,6 +162,7 @@ OpenChat and OpenAI faked. `npm run check` type-checks it.
 | `OPENAI_API_KEY` | |
 | `BUDGET_DAY_USD`, `BUDGET_MONTH_USD` | The most to spend on OpenAI in a day and a month, in UTC. |
 | `SPEND_FILE` | Where what's been spent is kept. |
+| `BOT_ID` | The bot's user id, from when it's registered. Without it, replies aren't answered. |
 
 ## Deploying
 
@@ -202,6 +223,11 @@ Once, by hand, before the first deploy, with credentials for the OpenChat AWS ac
 
 8. **Register the bot** with `/register_bot`: its endpoint is the `PUBLIC_URL`, and its principal is
    the one it logs as it starts. Install it in a private group and try it there before the help
-   channel. After a deploy that changes the definition, run `/update_bot`.
+   channel. After a deploy that changes the definition, run `/update_bot`. Then store its user id, for
+   it to answer replies, and deploy again:
+
+   ```bash
+   aws ssm put-parameter --name /oc-help-bot/BOT_ID --type String --value <user id>
+   ```
 
 9. **Alarms,** for when it's down, OpenAI's failing or the budget's spent: `./aws/alarms.sh <email>`.

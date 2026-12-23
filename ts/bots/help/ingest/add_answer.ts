@@ -36,11 +36,13 @@ function main(): void {
 
 function manualChunk(question = "", answer = "", url = ""): Chunk {
     const [title, text] = [question.trim(), answer.trim()];
+    // Short, as the model has to copy it to cite it, and miscopies long ones
     const slug = title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "_")
         .replace(/^_|_$/g, "")
-        .slice(0, 60);
+        .slice(0, 30)
+        .replace(/_$/, "");
     if (slug === "" || text === "") throw new Error("It needs a --question and an --answer");
     // It's what's shown as the source of the answer
     if (!url.startsWith("https://")) throw new Error("It needs a --url, starting https://");

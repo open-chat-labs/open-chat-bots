@@ -8,6 +8,8 @@ const MAX_ANSWER_LENGTH = 8_000;
 export const UNKNOWN_IN_HELP_CHANNEL =
     "I don't know the answer to that one, but someone here may be able to help.";
 
+const SOURCES = "\n\n**Sources**\n";
+
 const NO_ANSWER = {
     day: "I've reached my limit for writing answers today.",
     month: "I've reached my limit for writing answers this month.",
@@ -40,8 +42,11 @@ export function formatAnswer(answer: Answer, scope: ChatActionScope | undefined)
     let text = answer.text.replace(/@(?=everyone\b)/gi, "@\u200b");
     if (text.length > MAX_ANSWER_LENGTH) text = `${text.slice(0, MAX_ANSWER_LENGTH)} ...`;
     if (answer.citations.length === 0) return text;
-    return `${text}\n\n**Sources**\n${links(answer.citations)}`;
+    return `${text}${SOURCES}${links(answer.citations)}`;
 }
+
+/** An answer as the model wrote it */
+export const withoutSources = (text: string) => text.split(SOURCES)[0];
 
 /** A link to each page once: several parts of one can be cited, and a blog post has one link */
 function links(chunks: Chunk[]): string {
