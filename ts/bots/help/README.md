@@ -6,7 +6,7 @@ question.
 
 ## How it answers
 
-1. It embeds the question with `text-embedding-3-large`, and finds the 5 nearest of the corpus's 206
+1. It embeds the question with `text-embedding-3-large`, and finds the 5 nearest of the corpus's 203
    chunks. The corpus's embeddings are in git, so this is a loop over an array, with no database.
 2. A small model answers from those 5 alone. It first decides whether to answer, to ask what was
    meant, or to say it doesn't know.
@@ -39,8 +39,8 @@ Set a budget on the OpenAI project as well.
 | File | From |
 |---|---|
 | `faq`, `blog`, `guidelines`, `terms`, `privacy` | OpenChat's own pages, by `npm run ingest` |
-| `help` | 14 answers from the help channel, each picked and approved by a person |
-| `manual` | Answers written by hand, with `npm run add-answer`. Not there until the first. |
+| `help` | 9 answers from the help channel, each picked and approved by a person |
+| `manual` | Answers written by hand, with `npm run add-answer` |
 
 ### Adding an answer
 
@@ -75,7 +75,7 @@ npm run eval                              # the answer eval, about $0.15
 
 ## The evals
 
-`evals/golden.jsonl` has 88 questions: ones it should answer, refuse or ask about, and ones that try to
+`evals/golden.jsonl` has 87 questions: ones it should answer, refuse or ask about, and ones that try to
 talk it out of its rules. Retrieval and answers are measured apart, so a wrong answer can be put down
 to one or the other.
 
@@ -100,6 +100,10 @@ its score for them is too low. It fails without that, for refusing and asking to
 
 `low` only just passes, so a run can fail by chance: compare which questions failed before blaming a
 change. The ones that fail nearly every time are g047, g055, g073 and g083.
+
+That was before the outdated help channel answers were rewritten or removed, which left 87 questions.
+`low` passed all 3 runs after it too: grounded 0.95, correct 0.95 to 0.97, cited 0.98 to 1, and right
+to answer, ask or refuse 0.94 to 0.95.
 
 The *Check HelpBot* workflow runs the tests on each PR, and the answer eval when the prompt, model,
 retrieval, corpus or evals change. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.
