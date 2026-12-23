@@ -5,7 +5,7 @@ import { ActionContext } from "../domain/action_context";
 import { ChatActionScope } from "../domain/scope";
 import { GroupChatIdentifier } from "../domain/identifiers";
 import { TextMessage } from "../domain/message";
-import type { LocalUserIndexBotSendMessageArgs } from "../typebox/typebox";
+import { LocalUserIndexBotSendMessageArgs } from "../typebox/typebox";
 import { clearOgPreviewCache } from "../utils/linkPreviews";
 import { MsgpackCanisterAgent } from "../services/canisterAgent/msgpack";
 import { BotClient } from "./bot_client";
@@ -31,7 +31,8 @@ function createClient(overrides: Partial<BotClientConfig> = {}) {
     return new BotClient({} as HttpAgent, { ...config, ...overrides }, actionContext);
 }
 
-// Stub out the actual canister call and capture the args that would have been sent.
+// Stub out the actual canister call and capture the args that would have been sent, having checked
+// them as the real one does.
 function stubSend() {
     const sent: LocalUserIndexBotSendMessageArgs[] = [];
     vi.spyOn(
@@ -40,6 +41,7 @@ function stubSend() {
         },
         "executeMsgpackUpdate",
     ).mockImplementation((_method: unknown, args: unknown) => {
+        MsgpackCanisterAgent.validate(args, LocalUserIndexBotSendMessageArgs);
         sent.push(args as LocalUserIndexBotSendMessageArgs);
         return Promise.resolve({ kind: "success" });
     });
