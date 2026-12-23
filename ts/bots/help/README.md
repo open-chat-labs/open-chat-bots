@@ -145,8 +145,8 @@ OpenChat and OpenAI faked. `npm run check` type-checks it.
 
 ## Deploying
 
-It runs on the EC2 instance `i-0198f9d466e519454` in us-east-1, beside the bridges and MiniGameBot, on
-port 8085 behind CloudFront. The *Deploy HelpBot* workflow, run by hand from `main`, pushes its image
+It runs on the EC2 instance `i-0198f9d466e519454` in us-east-1, beside the bridges, MiniGameBot and
+OnicaiBot, on port 8086 behind CloudFront. The *Deploy HelpBot* workflow, run by hand from `main`, pushes its image
 and installs its systemd unit and start script from [`aws/`](aws). It logs to `/oc/help-bot`.
 
 ### Setting it up
@@ -183,10 +183,10 @@ Once, by hand, before the first deploy, with credentials for the OpenChat AWS ac
    ```
 
 4. **The host's port.** Its security group admits only CloudFront, by the rule
-   `sgr-00f8bcacba0e7ed49`. Widen that rule to end at 8085, in the console, as a second rule with
+   `sgr-00f8bcacba0e7ed49`. Widen that rule to end at 8086, in the console, as a second rule with
    CloudFront's prefix list is over the group's limit.
 
-5. **Public URL.** A CloudFront distribution of its own in front of the host's 8085, copied from
+5. **Public URL.** A CloudFront distribution of its own in front of the host's 8086, copied from
    MiniGameBot's: HTTP to the origin, HTTPS only to viewers, every method, caching disabled, and all
    the viewer's headers but `Host` forwarded. Then:
 

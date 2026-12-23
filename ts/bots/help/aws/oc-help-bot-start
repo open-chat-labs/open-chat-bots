@@ -2,8 +2,8 @@
 # Starts HelpBot on its EC2 host, for the systemd unit `oc-help-bot`, installed as
 # /usr/local/bin/oc-help-bot-start: pulls the image `oc-help-bot:latest` from ECR, writes the config
 # from SSM Parameter Store's /oc-help-bot/* to /run, readable only by root, and runs the image with
-# it. Its port, 3200 in the container, is 8085 on the host, as 8080 to 8084 are the bridges', the
-# price service's, the MiniApp service's and MiniGameBot's. Logs go to CloudWatch, in /oc/help-bot,
+# it. Its port, 3200 in the container, is 8086 on the host, as 8080 to 8085 are the bridges', the
+# price service's, the MiniApp service's, MiniGameBot's and OnicaiBot's. Logs go to CloudWatch, in /oc/help-bot,
 # which is made beforehand. What it's spent on OpenAI is kept in /var/lib/oc-help-bot, so that a
 # restart or a deploy doesn't start its budget again.
 set -eu
@@ -51,7 +51,7 @@ exec docker run --rm --name oc-help-bot \
     --memory 256m \
     --env-file "$DIR/env" \
     -v "$DATA":/data \
-    -p 8085:3200 \
+    -p 8086:3200 \
     --log-driver awslogs \
     --log-opt awslogs-region="$REGION" \
     --log-opt awslogs-group=/oc/help-bot \
