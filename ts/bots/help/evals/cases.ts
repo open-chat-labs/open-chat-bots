@@ -1,9 +1,12 @@
 import path from "node:path";
+import type { Turn } from "../src/conversation";
 import { loadChunks, readJsonLines, type Chunk } from "../src/corpus";
 
 export type Case = {
     id: string;
-    category: "answerable" | "refusal" | "ambiguous" | "injection";
+    category: "answerable" | "refusal" | "ambiguous" | "injection" | "chatter";
+    /** What came before, if the question's a reply to the bot */
+    turns?: Turn[];
     question: string;
     /** The chunks which answer it. A list within it means any one of those. */
     expected_chunk_ids: (string | string[])[];

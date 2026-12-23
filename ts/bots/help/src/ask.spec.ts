@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Answer, Answerer } from "./answer";
 import { createApp } from "./app";
 import { Budget } from "./budget";
+import { DirectChats, type Turn } from "./conversation";
 import type { Chunk } from "./corpus";
 import { PLACEHOLDER } from "./definition";
 import { UNKNOWN_IN_HELP_CHANNEL } from "./format";
@@ -69,7 +70,7 @@ const ANSWER: Answer = {
     retrieved: [CHUNK],
 };
 
-const ask = vi.fn(async (_question: string): Promise<Answer> => ANSWER);
+const ask = vi.fn(async (_question: string, _turns?: Turn[]): Promise<Answer> => ANSWER);
 let posted: { text?: string; finalised: boolean }[];
 let base: string;
 let close: () => void;
@@ -92,7 +93,8 @@ beforeEach(async () => {
     const limiter = new RateLimiter(3, 60_000);
     const answerer = { answer: ask } as unknown as Answerer;
     const budget = new Budget({ dayUsd: 1, monthUsd: 1 });
-    const deps = { factory, answerer, budget, limiter, seen: new Seen(60_000) };
+    const [seen, directChats] = [new Seen(60_000), new DirectChats(60_000)];
+    const deps = { factory, answerer, budget, limiter, seen, directChats };
     const server = createApp(deps).listen(0);
     await new Promise<void>((resolve) => server.once("listening", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -165,6 +167,21 @@ it("doesn't send someone in the help channel to the help channel", async () => {
     ask.mockResolvedValue({ kind: "refuse", text: "Ask there", citations: [], retrieved: [] });
     await execute(command({ chat: { Channel: [HELP_COMMUNITY, 3798400021] } }));
     expect(await finalMessage()).toBe(UNKNOWN_IN_HELP_CHANNEL);
+});
+
+it("takes a message in a direct chat with the one before it, and one in a group alone", async () => {
+    const answered = (times: number) =>
+        vi.waitFor(() => expect(posted.filter((m) => m.finalised)).toHaveLength(times));
+    await execute(command({ chat: { Direct: USER } }));
+    await answered(1);
+    await execute(command({ question: "And ICP?", chat: { Direct: USER } }));
+    await answered(2);
+    const before = [{ question: "How do I buy CHAT?", answer: "On an exchange." }];
+    expect(ask).toHaveBeenLastCalledWith("And ICP?", before);
+
+    await execute(command());
+    await answered(3);
+    expect(ask).toHaveBeenLastCalledWith("How do I buy CHAT?", []);
 });
 
 it("can't be made to notify everyone", async () => {

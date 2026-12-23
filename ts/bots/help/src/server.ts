@@ -6,6 +6,7 @@ import { Answerer } from "./answer";
 import { createApp } from "./app";
 import { Budget } from "./budget";
 import { configFromEnv } from "./config";
+import { DirectChats } from "./conversation";
 import { Vectors, loadChunks } from "./corpus";
 import { RateLimiter, Seen } from "./limits";
 import { OpenAI } from "./openai";
@@ -36,9 +37,12 @@ const app = createApp({
     limiter: new RateLimiter(10, 10 * MINUTE),
     // Longer than a command's token lasts, which is 5 minutes
     seen: new Seen(10 * MINUTE),
+    directChats: new DirectChats(10 * MINUTE),
+    botId: config.botId,
 });
 
 app.listen(config.port, () => {
+    if (config.botId === undefined) console.log("BOT_ID isn't set, so replies won't be answered");
     console.log(`HelpBot listening on port ${config.port}, with ${chunks.length} chunks`);
 });
 

@@ -1,6 +1,7 @@
 // `/ask <question>`: posts a placeholder, finds the answer, then replaces the placeholder with it
 import {
     BadRequestError,
+    TextMessage,
     argumentsInvalid,
     type BotClient,
     type BotClientFactory,
@@ -9,9 +10,10 @@ import {
 import type { Request, Response } from "express";
 import type { Answer, Answerer } from "./answer";
 import type { Budget } from "./budget";
+import type { DirectChats } from "./conversation";
 import type { Chunk } from "./corpus";
 import { MAX_QUESTION_LENGTH, PLACEHOLDER } from "./definition";
-import { formatAnswer } from "./format";
+import { formatAnswer, withoutSources } from "./format";
 import type { RateLimiter, Seen } from "./limits";
 
 export type Deps = {
@@ -20,6 +22,9 @@ export type Deps = {
     budget: Budget;
     limiter: RateLimiter;
     seen: Seen;
+    directChats: DirectChats;
+    /** The bot's user id. Without it, it can't tell which messages are its own, nor answer replies. */
+    botId?: string;
 };
 
 export async function executeCommand(req: Request, res: Response, deps: Deps): Promise<void> {
@@ -50,7 +55,7 @@ export async function executeCommand(req: Request, res: Response, deps: Deps): P
         return;
     }
 
-    const placeholder = await textMessage(client, PLACEHOLDER, false);
+    const placeholder = textMessage(PLACEHOLDER, false).setContextMessageId<Message>(client.messageId);
     // The same command sent again: it's being answered, and answering it twice would cost twice.
     // Its claims, not the whole token, as a signature can be rewritten and still be good.
     if (!deps.seen.add(jwt.split(".")[1])) {
@@ -71,9 +76,12 @@ export async function executeCommand(req: Request, res: Response, deps: Deps): P
 
 async function answer(client: BotClient, question: string, posted: Promise<void>, deps: Deps) {
     const started = Date.now();
-    const found = await deps.answerer.answer(question);
-    logAnswer(client, question, found, Date.now() - started, deps.budget);
-    const message = await textMessage(client, formatAnswer(found, client.chatScope), true);
+    const turns = deps.directChats.before(client);
+    const found = await deps.answerer.answer(question, turns);
+    logAnswer(client.messageId, question, found, Date.now() - started, deps.budget, turns.length);
+    const text = formatAnswer(found, client.chatScope);
+    deps.directChats.add(client, { question, answer: withoutSources(text) });
+    const message = textMessage(text, true).setContextMessageId<Message>(client.messageId);
     // Or the placeholder could arrive last
     await posted;
     await send(client, message);
@@ -81,21 +89,30 @@ async function answer(client: BotClient, question: string, posted: Promise<void>
 
 /**
  * One line of JSON for each question, to trace a bad answer to what was retrieved for it, and to
- * find new questions for the evals. The alarms count its `outcome`s. It doesn't say who asked.
+ * find new questions for the evals. The alarms count its `outcome`s. It doesn't say who asked. `turns`
+ * is how many came before, in a conversation.
  */
-function logAnswer(client: BotClient, question: string, found: Answer, ms: number, budget: Budget) {
+export function logAnswer(
+    messageId: bigint | undefined,
+    question: string,
+    found: Answer,
+    ms: number,
+    budget: Budget,
+    turns: number,
+) {
     const ids = (chunks: Chunk[]) => chunks.map((chunk) => chunk.id);
     const detail =
         found.kind === "pages"
             ? { outcome: `pages_${found.reason}`, pages: ids(found.pages) }
             : { outcome: found.kind, retrieved: ids(found.retrieved), cited: ids(found.citations) };
     const { dayUsd, monthUsd } = budget.spent;
-    const messageId = client.messageId?.toString();
-    console.log(JSON.stringify({ event: "question", messageId, question, ...detail, ms, dayUsd, monthUsd }));
+    const id = messageId?.toString();
+    const entry = { event: "question", messageId: id, question, turns, ...detail, ms, dayUsd, monthUsd };
+    console.log(JSON.stringify(entry));
 }
 
 /** Posts a message, or on failure logs it: by now there's no one to tell */
-async function send(client: BotClient, message: Message): Promise<void> {
+export async function send(client: BotClient, message: Message): Promise<void> {
     try {
         const response = await client.sendMessage(message);
         if (response.kind !== "success") console.error("Couldn't post a message:", response);
@@ -104,10 +121,8 @@ async function send(client: BotClient, message: Message): Promise<void> {
     }
 }
 
-async function textMessage(client: BotClient, text: string, finalised: boolean): Promise<Message> {
-    return (await client.createTextMessage(text))
-        .setFinalised<Message>(finalised)
-        .setBlockLevelMarkdown(true);
+export function textMessage(text: string, finalised: boolean): Message {
+    return new TextMessage(text).setFinalised<Message>(finalised).setBlockLevelMarkdown(true);
 }
 
 /** A message only the command's user sees, which isn't sent to OpenChat */
