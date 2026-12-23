@@ -2,7 +2,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-export type Source = "faq" | "blog" | "guidelines" | "terms" | "privacy" | "help_channel";
+export type Source =
+    | "faq"
+    | "blog"
+    | "guidelines"
+    | "terms"
+    | "privacy"
+    | "help_channel"
+    | "manual";
 /** One retrievable piece of a page. Its text says what it's about even on its own. */
 export type Chunk = { id: string; source: Source; title: string; text: string; url: string };
 

@@ -5,12 +5,14 @@
     "description": "HelpBot: answers questions about OpenChat, with links to its sources.",
     "main": "dist/server.js",
     "scripts": {
+        "add-answer": "tsx ingest/add_answer.ts",
         "build": "tsc -p tsconfig.json",
         "check": "tsc -p tsconfig.check.json",
         "dev": "tsx watch src/server.ts",
         "embed": "tsx evals/embed.ts",
         "eval": "tsx evals/answers.ts",
         "ingest": "tsx ingest/ingest.ts",
+        "refused": "tsx ingest/refused.ts",
         "start": "node dist/server.js",
         "test": "vitest run"
     },

@@ -40,8 +40,31 @@ Set a budget on the OpenAI project as well.
 |---|---|
 | `faq`, `blog`, `guidelines`, `terms`, `privacy` | OpenChat's own pages, by `npm run ingest` |
 | `help` | 14 answers from the help channel, each picked and approved by a person |
+| `manual` | Answers written by hand, with `npm run add-answer`. Not there until the first. |
 
-To bring it up to date:
+### Adding an answer
+
+`npm run refused` prints the questions the bot said it didn't know, from its logs of the last 30 days.
+To answer one:
+
+```bash
+npm run add-answer -- --question "Can I change my username?" \
+  --answer "Yes, in your profile settings." --url "https://oc.app/faq"
+```
+
+If it belongs in OpenChat's own FAQ, put it there instead, so the website has it too.
+
+### Keeping it up to date
+
+The *Refresh HelpBot's corpus* workflow runs each Monday, or by hand. If OpenChat's pages have
+changed, it opens a PR with the new text, and the results of the tests and the answer eval in its
+description. Merge it, then run *Deploy HelpBot*. While one of its PRs is open, it doesn't open
+another. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.
+
+It can't tell when a page is itself wrong, and `help` and `manual` come from no page, so read those
+through now and then.
+
+To do the same by hand:
 
 ```bash
 npm run ingest -- ../../../../open-chat   # then look over the diff
