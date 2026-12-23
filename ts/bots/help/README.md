@@ -47,7 +47,7 @@ To bring it up to date:
 npm run ingest -- ../../../../open-chat   # then look over the diff
 npm run embed                             # embeds only what's changed; the lot costs about a cent
 npm test                                  # with the retrieval eval
-npm run eval                              # the answer eval, an estimated $0.60
+npm run eval                              # the answer eval, about $0.15
 ```
 
 ## The evals
@@ -62,6 +62,21 @@ to one or the other.
   only when they should be. `npm run eval` exits 1 if any is too low. To try another model, add its
   price to `src/openai.ts`, then `npm run eval -- --model <model> --effort <effort>`. Results are
   written to `evals/results`.
+
+On 23 December 2026, retrieval found 96.8% of the expected chunks in its top 5. The answers, on all 88
+questions, with `gpt-6-luna` answering and `gpt-6.1-terra` grading:
+
+| Effort | Runs | Grounded | Correct | Cited | Right to answer, ask or refuse | Per answer | |
+|---|---|---|---|---|---|---|---|
+| `low` | 3 | 0.95 to 0.98 | 0.95 to 0.98 | 0.98 to 1 | 0.93 to 0.95 | $0.00025, 1.4s | all passed |
+| `none` | 2 | 0.94 | 0.94 to 0.95 | 0.98 to 1 | 0.94 to 0.95 | $0.00025, 1.3s | both failed |
+| `medium` | 1 | 0.97 | 0.98 | not comparable | 0.91 | $0.00028, 1.7s | failed |
+
+`medium` was run before the grader was told that citations are shown apart from the answer's text, so
+its score for them is too low. It fails without that, for refusing and asking too often.
+
+`low` only just passes, so a run can fail by chance: compare which questions failed before blaming a
+change. The ones that fail nearly every time are g047, g055, g073 and g083.
 
 The *Check HelpBot* workflow runs the tests on each PR, and the answer eval when the prompt, model,
 retrieval, corpus or evals change. It needs the repo secret `HELP_BOT_OPENAI_API_KEY`.

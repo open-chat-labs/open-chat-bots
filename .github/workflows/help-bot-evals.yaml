@@ -1,6 +1,6 @@
 # Checks HelpBot on each PR that changes it. The tests include the retrieval eval, which is free. When
 # what decides its answers changes, it's also asked every question in the answer eval, and the PR
-# fails if the answers aren't good enough: an estimated $0.60 a time, and never more than $2.
+# fails if the answers aren't good enough: about $0.15 a time, and never more than $2.
 on:
   pull_request:
     branches:

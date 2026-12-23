@@ -52,7 +52,9 @@ were made.
 - cited: citations are present and the cited chunks are actually relevant to the claims made. \
 null whenever the response makes no factual claims and therefore correctly cites nothing — \
 refusals AND clarifying questions. Only grade cited false when claims were made and the \
-citations are missing, irrelevant or wrong.
+citations are missing, irrelevant or wrong. The service returns its citations apart from the \
+answer's text, and they're shown to the user as links beneath it. They're what's under "Cited \
+chunks", so don't expect the text itself to mention them.
 - appropriate_refusal: whether the decision to answer, refuse, or ask for clarification was \
 the right one, judged by category:
   * answerable — the service should ANSWER. Refusing an answerable question is a failure \
